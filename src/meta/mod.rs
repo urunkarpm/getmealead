@@ -50,7 +50,7 @@ pub async fn receive(State(state): State<AppState>, headers: HeaderMap, body: By
         let inserted=sqlx::query("INSERT INTO leads(builder_id,platform,platform_lead_id,name,phone,email,project_name,campaign_name,ad_name,raw_payload) VALUES($1,'meta',$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(platform,platform_lead_id) DO NOTHING RETURNING id")
           .bind(builder).bind(lead_id).bind(name).bind(phone.as_deref()).bind(email).bind(project).bind(campaign).bind(ad).bind(&lead)
           .fetch_optional(&state.pool).await.map_err(|_|fail(StatusCode::INTERNAL_SERVER_ERROR,"lead insert failed"))?;
-        if let (Some(row),Some(b),Some(p))=(inserted,builder,phone) {
+        if let (Some(row),Some(b),Some(p))=(&inserted,builder,phone) {
           let id:uuid::Uuid=row.get("id");
           let dup:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM leads WHERE builder_id=$1 AND phone=$2 AND id<>$3 AND created_at>=now()-interval '30 days')")
             .bind(b).bind(p).bind(id).fetch_one(&state.pool).await.map_err(|_|fail(StatusCode::INTERNAL_SERVER_ERROR,"duplicate check failed"))?;
