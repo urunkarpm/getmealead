@@ -38,7 +38,7 @@ export async function ingestMetaLead(
     .eq("platform", "meta")
     .eq("campaign_id", lead.campaign_id ?? "")
     .eq("form_id", lead.form_id ?? "")
-    .maybeSingle<CampaignMapRow>();
+    .maybeSingle();
 
   if (mappingError) throw new Error(`Campaign mapping lookup failed: ${mappingError.message}`);
 
@@ -61,7 +61,7 @@ export async function ingestMetaLead(
       .gte("created_at", since)
       .lte("created_at", new Date().toISOString())
       .limit(1)
-      .maybeSingle<{ id: string; created_at: string }>();
+      .maybeSingle();
 
     if (duplicateError) throw new Error(`Duplicate lookup failed: ${duplicateError.message}`);
     if (match && isWithinDuplicateWindow(match.created_at)) {
@@ -91,7 +91,7 @@ export async function ingestMetaLead(
       { onConflict: "platform,platform_lead_id", ignoreDuplicates: true },
     )
     .select("id")
-    .maybeSingle<{ id: string }>();
+    .maybeSingle();
 
   if (insertError) throw new Error(`Lead insert failed: ${insertError.message}`);
 
