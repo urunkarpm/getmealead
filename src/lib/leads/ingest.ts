@@ -57,6 +57,7 @@ export async function ingestMetaLead(
       .select("id")
       .eq("builder_id", builderId)
       .eq("phone", normalized.phone)
+      .neq("platform_lead_id", lead.id)
       .gte("created_at", since)
       .limit(1)
       .maybeSingle<{ id: string }>();
