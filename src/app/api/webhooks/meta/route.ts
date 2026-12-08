@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { CountryCode } from "libphonenumber-js";
 import { getServerEnv } from "@/lib/env";
 import { ingestMetaLead } from "@/lib/leads/ingest";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -39,9 +40,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const env = getServerEnv();
   const rawBody = await request.text();
-  const signature = request.headers.get("x-hub-signature-256");
 
-  if (!verifyMetaSignature(rawBody, signature, env.META_APP_SECRET)) {
+  if (!verifyMetaSignature(rawBody, request.headers.get("x-hub-signature-256"), env.META_APP_SECRET)) {
     return NextResponse.json({ error: "Invalid webhook signature" }, { status: 401 });
   }
 
@@ -68,13 +68,13 @@ export async function POST(request: NextRequest) {
   try {
     for (const event of events) {
       const lead = await fetchMetaLead(event.leadgen_id!);
-      // Webhook metadata is a fallback when the Graph lead object omits campaign/form IDs.
+      // Event metadata fills identifiers not returned by the Lead Graph object.
       const enrichedLead = {
         ...lead,
         form_id: lead.form_id ?? event.form_id,
         campaign_id: lead.campaign_id ?? event.campaign_id,
       };
-      results.push(await ingestMetaLead(supabase, enrichedLead, env.DEFAULT_PHONE_COUNTRY as "IN" | "US" | "GB" | "AE" | "AU" | "CA"));
+      results.push(await ingestMetaLead(supabase, enrichedLead, env.DEFAULT_PHONE_COUNTRY as CountryCode));
     }
   } catch (error) {
     // Return 5xx so Meta can retry transient Graph API or database failures.
