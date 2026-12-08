@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { CountryCode } from "libphonenumber-js";
 import { normalizeMetaFields } from "@/lib/leads/normalize";
 import type { MetaLeadDetails } from "@/lib/meta/graph";
 
@@ -15,6 +16,13 @@ function cleanOptional(value: string | undefined): string | null {
   return value?.trim() || null;
 }
 
+/** Testable 30-day boundary check; builder and phone matching are constrained in the DB query. */
+export function isWithinDuplicateWindow(createdAt: string, now = new Date()): boolean {
+  const timestamp = Date.parse(createdAt);
+  const age = now.getTime() - timestamp;
+  return Number.isFinite(timestamp) && age >= 0 && age <= 30 * 24 * 60 * 60 * 1000;
+}
+
 /**
  * Resolve routing, mark likely repeat enquiries, and insert idempotently.
  * A database unique constraint is the final guard against concurrent webhook retries.
@@ -22,7 +30,7 @@ function cleanOptional(value: string | undefined): string | null {
 export async function ingestMetaLead(
   supabase: SupabaseClient,
   lead: MetaLeadDetails,
-  defaultCountry: "IN" | "US" | "GB" | "AE" | "AU" | "CA" = "IN",
+  defaultCountry: CountryCode = "IN",
 ): Promise<IngestResult> {
   const { data: mapping, error: mappingError } = await supabase
     .from("campaign_map")
@@ -41,7 +49,7 @@ export async function ingestMetaLead(
   let possibleDuplicate = false;
   let duplicateOfId: string | null = null;
 
-  // Only compare within the routed builder and the recent 30-day window.
+  // Check the same normalized phone only within this builder's recent 30-day history.
   if (builderId && normalized.phone) {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const { data: match, error: duplicateError } = await supabase
