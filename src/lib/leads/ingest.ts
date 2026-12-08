@@ -54,16 +54,17 @@ export async function ingestMetaLead(
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const { data: match, error: duplicateError } = await supabase
       .from("leads")
-      .select("id")
+      .select("id, created_at")
       .eq("builder_id", builderId)
       .eq("phone", normalized.phone)
       .neq("platform_lead_id", lead.id)
       .gte("created_at", since)
+      .lte("created_at", new Date().toISOString())
       .limit(1)
-      .maybeSingle<{ id: string }>();
+      .maybeSingle<{ id: string; created_at: string }>();
 
     if (duplicateError) throw new Error(`Duplicate lookup failed: ${duplicateError.message}`);
-    if (match) {
+    if (match && isWithinDuplicateWindow(match.created_at)) {
       possibleDuplicate = true;
       duplicateOfId = match.id;
     }
